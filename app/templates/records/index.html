@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Records · {{ app_name }}{% endblock %}
+{% block content %}
+<h1 class="h3">Records</h1>
+<form method="get" class="row g-2 mb-3">
+  <div class="col"><input class="form-control" name="q" placeholder="Search patient" value="{{ q }}"></div>
+  <div class="col"><select class="form-select" name="modality"><option value="">All modalities</option><option value="chest_xray" {% if modality == 'chest_xray' %}selected{% endif %}>Chest X-ray</option><option value="brain_mri" {% if modality == 'brain_mri' %}selected{% endif %}>Brain MRI</option></select></div>
+  <div class="col"><input class="form-control" name="finding" placeholder="Finding" value="{{ finding }}"></div>
+  <div class="col"><input class="form-control" type="date" name="date_from"></div><div class="col"><input class="form-control" type="date" name="date_to"></div>
+  <div class="col"><button class="btn btn-primary">Search</button> <button class="btn btn-outline-secondary" name="export" value="csv">CSV</button></div>
+</form>
+{% if not filtered_scans %}
+<p>No patient records yet. Scans you run will be listed here.</p>
+{% else %}
+{% for scan in filtered_scans %}
+<section class="mb-4">
+  <h2 class="h5">{{ scan.patient.name }}</h2>
+  <ul class="list-group">
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <span>{{ scan.original_filename }} · {{ "Chest X-ray" if scan.modality == "chest_xray" else "Brain MRI" }}</span>
+      {% if scan.modality == "chest_xray" and scan.prediction and scan.prediction.model_status == "ok" and scan.prediction.confidence < config.UNCERTAINTY_THRESHOLD %}<strong class="text-warning">Uncertain - specialist review needed</strong>{% endif %}
+      {% if scan.id in pneumonia_checks %}<strong class="text-warning">Experimental: {{ "Signs of pneumonia" if pneumonia_checks[scan.id].score >= pneumonia_checks[scan.id].threshold else "No pneumonia signs detected" }} ({{ "%.1f"|format(pneumonia_checks[scan.id].score * 100) }}%)</strong>{% endif %}
+      <span class="d-flex gap-2 align-items-center"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('scans.result', scan_id=scan.id) }}">Details</a><form method="post" action="{{ url_for('records.delete', scan_id=scan.id) }}" onsubmit="return confirm('Delete this record permanently? This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-danger" type="submit">Delete</button></form></span>
+    </li>
+  </ul>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

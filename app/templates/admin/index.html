@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ app_name }}{% endblock %}
+{% block content %}
+<h1 class="h3">Admin</h1>
+<p>Activate, deactivate, or delete accounts. The last active admin stays active.</p>
+<div class="table-responsive">
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for user in users %}
+      <tr>
+        <td>{{ user.name }}</td>
+        <td>{{ user.email }}</td>
+        <td>{{ user.role }}</td>
+        <td>{{ "Active" if user.is_active else "Inactive" }}</td>
+        <td class="d-flex gap-2">
+          {% if user.is_active %}
+          <form method="post" action="{{ url_for('admin.deactivate', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-outline-secondary btn-sm" type="submit">Deactivate</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('admin.activate', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-outline-secondary btn-sm" type="submit">Activate</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('admin.delete', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+

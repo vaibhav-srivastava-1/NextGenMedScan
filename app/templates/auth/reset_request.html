@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Reset password · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="card auth-card mx-auto">
+  <div class="card-body">
+    <h1 class="h4">Reset password</h1>
+    <p class="text-secondary">A reset link is issued only for an active account. Mail goes out only when MAIL_SERVER is set.</p>
+    {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('auth.reset_request') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="mb-3">
+        <label class="form-label" for="email">Email</label>
+        <input class="form-control" id="email" name="email" type="email" required value="{{ email or '' }}" autocomplete="email">
+      </div>
+      <button class="btn btn-primary" type="submit">Send reset link</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('auth.login') }}">Sign in</a>
+    </form>
+  </div>
+</div>
+{% endblock %}
+

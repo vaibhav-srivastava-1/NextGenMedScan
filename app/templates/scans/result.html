@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Result · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h3">Result</h1>
+    {% if scan is none %}
+    <p>No result is stored yet. This page does not invent a finding or a confidence.</p>
+    {% elif scan.prediction and scan.prediction.model_status == "ok" %}
+    {% if scan.modality == "chest_xray" and scan.prediction.confidence < uncertainty_threshold %}<p class="alert alert-warning"><strong>Uncertain - specialist review needed</strong> (threshold {{ "%.2f"|format(uncertainty_threshold) }}, not clinically validated).</p>{% endif %}
+    <p><strong>{{ scan.prediction.primary_finding }}</strong></p>
+    <p>Confidence {{ "%.1f"|format(scan.prediction.confidence * 100) }}%.</p>
+    {% if scan.modality == "chest_xray" and scan.prediction.confidence < uncertainty_threshold %}<p>Specialist review needed</p>{% elif severity_text %}<p>{{ severity_text }}</p>{% endif %}
+    {% if ranked %}
+    <ol>
+      {% for item in ranked %}
+      <li>{{ item.finding }} ({{ "%.1f"|format(item.confidence * 100) }}%)</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    {% elif scan.prediction and scan.prediction.model_status == "heuristic" %}
+    <p><strong>Heuristic result — not validated.</strong></p>
+    <p>Label: {{ scan.prediction.primary_finding }}.</p>
+    <p>Heuristic score (not a probability): {{ "%.2f"|format(scan.prediction.heuristic_score) }}.</p>
+    {% elif not pneumonia_check %}
+    <p><strong>Model not loaded.</strong> No finding and no confidence are available.</p>
+    {% endif %}
+    {% if scan is not none %}
+    {% if scan.modality == "chest_xray" and not pneumonia_check %}<p class="alert alert-warning mt-3">Experimental seven-class check. Unreliable, especially on children's X-rays. A doctor must confirm every result.</p>{% endif %}
+    {% if pneumonia_check %}
+    <section class="alert alert-warning mt-3"><h2 class="h5">Pneumonia check (experimental)</h2><p><strong>{{ "Signs of pneumonia" if pneumonia_check.score >= pneumonia_check.threshold else "No pneumonia signs detected" }}</strong></p><p>Score {{ "%.1f"|format(pneumonia_check.score * 100) }}%. Decision support only. False alarms and missed cases are possible; this result is not a diagnosis.</p>{% if pneumonia_check.gradcam_path %}<img class="img-fluid border" src="{{ url_for('scans.pneumonia_gradcam', scan_id=scan.id) }}" alt="Experimental pneumonia Grad-CAM">{% endif %}</section>
+    {% endif %}
+    <dl class="row">
+      <dt class="col-sm-4">Patient</dt>
+      <dd class="col-sm-8">{{ scan.patient.name }}</dd>
+      <dt class="col-sm-4">File</dt>
+      <dd class="col-sm-8">{{ scan.original_filename }}</dd>
+      <dt class="col-sm-4">Scan type</dt>
+      <dd class="col-sm-8">{{ "Chest X-ray" if scan.modality == "chest_xray" else "Brain MRI" }}</dd>
+    </dl>
+    <img class="img-fluid border" src="{{ url_for('scans.cleaned_image', scan_id=scan.id) }}" alt="Cleaned scan thumbnail">
+    <form class="mt-3" method="post" action="{{ url_for('reports.create', scan_id=scan.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline-primary" type="submit">Download PDF</button>
+    </form>
+    <form class="mt-3" method="post" action="{{ url_for('scans.feedback', scan_id=scan.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label class="form-label" for="feedback-note">Agree or disagree with this result</label>
+      <textarea class="form-control mb-2" id="feedback-note" name="note" maxlength="1000">{{ feedback.note if feedback else '' }}</textarea>
+      <button class="btn btn-outline-secondary" name="choice" value="agree">{{ 'Update agree' if feedback and feedback.choice == 'agree' else 'Agree' }}</button>
+      <button class="btn btn-outline-secondary" name="choice" value="disagree">{{ 'Update disagree' if feedback and feedback.choice == 'disagree' else 'Disagree' }}</button>
+    </form>
+    {% if calibration and calibration.show_diagram %}
+    <h2 class="h5 mt-4">Reliability diagram</h2>
+    <p>Temperature {{ "%.2f"|format(calibration.temperature) }}. Bars use the saved calibration file.</p>
+    <div class="reliability">{{ calibration.svg|safe }}</div>
+    {% elif scan is not none %}
+    <p class="mt-3">not calibrated</p>
+    {% endif %}
+    {% if scan.modality == "chest_xray" and not pneumonia_check and scan.prediction and scan.prediction.model_status == "ok" and not scan.prediction.gradcam_path %}
+    <p class="mt-3">Heatmap not available</p>
+    {% endif %}
+    {% if scan.prediction and scan.prediction.gradcam_path %}
+    <h2 class="h5 mt-3">Original and Grad-CAM</h2>
+    <label for="gradcam-opacity" class="form-label">Overlay opacity: <span id="gradcam-opacity-value">40</span>%</label>
+    <input id="gradcam-opacity" class="form-range" type="range" min="0" max="100" value="40">
+    <div class="d-flex gap-2 flex-wrap"><img class="img-fluid border" style="width:48%" src="{{ url_for('scans.source_image', scan_id=scan.id) }}" alt="Original scan"><img id="gradcam-overlay" class="img-fluid border" style="width:48%;opacity:.4" src="{{ url_for('scans.gradcam_image', scan_id=scan.id) }}" alt="Grad-CAM overlay"></div>
+    <script>document.getElementById('gradcam-opacity').addEventListener('input', function(){document.getElementById('gradcam-overlay').style.opacity=this.value/100;document.getElementById('gradcam-opacity-value').textContent=this.value;});</script>
+    {% endif %}
+    {% endif %}
+    <p class="text-secondary mt-3">{{ ai_disclaimer }}</p>
+  </div>
+</div>
+{% endblock %}
+

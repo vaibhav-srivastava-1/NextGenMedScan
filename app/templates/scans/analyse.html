@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Analyse · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h3">Analyse</h1>
+    <p>Upload a chest X-ray. The file is cleaned and stored. This page does not produce a finding.</p>
+    <p class="text-warning">JPEG/PNG checks cannot verify the contents of a grayscale image. Select the scan type and confirm it below.</p>
+    <p class="text-secondary">{{ ai_disclaimer }}</p>
+    {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('scans.analyse') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="mb-3">
+        <label class="form-label" for="patient_id">Existing patient</label>
+        <select class="form-select" id="patient_id" name="patient_id">
+          <option value="">New patient</option>
+          {% for patient in patients %}
+          <option value="{{ patient.id }}" {% if form.get('patient_id') == patient.id|string %}selected{% endif %}>{{ patient.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="name">Patient name</label>
+        <input class="form-control" id="name" name="name" maxlength="120" value="{{ form.get('name', '') }}">
+      </div>
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          <label class="form-label" for="external_id">Patient id</label>
+          <input class="form-control" id="external_id" name="external_id" maxlength="64" value="{{ form.get('external_id', '') }}">
+        </div>
+        <div class="col-md-4 mb-3">
+          <label class="form-label" for="sex">Sex</label>
+          <input class="form-control" id="sex" name="sex" maxlength="16" value="{{ form.get('sex', '') }}">
+        </div>
+        <div class="col-md-4 mb-3">
+          <label class="form-label" for="date_of_birth">Date of birth</label>
+          <input class="form-control" id="date_of_birth" name="date_of_birth" type="date" value="{{ form.get('date_of_birth', '') }}">
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="modality">Scan type</label>
+        <select class="form-select" id="modality" name="modality" required>
+          <option value="auto" {% if form.get('modality') == 'auto' %}selected{% endif %}>Auto-detect from DICOM</option>
+          <option value="chest_xray" {% if form.get('modality', 'chest_xray') == 'chest_xray' %}selected{% endif %}>Chest X-ray</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="image">Image</label>
+        <input class="form-control" id="image" name="image" type="file" accept="image/jpeg,image/png,application/dicom,.dcm" required>
+      </div>
+      <div class="form-check mb-3"><input class="form-check-input" id="confirm_scan_type" name="confirm_scan_type" type="checkbox" value="yes" required><label class="form-check-label" for="confirm_scan_type">I confirm this is a chest X-ray</label></div>
+      <button class="btn btn-primary" type="submit">Upload</button>
+    </form>
+    <script>
+      const patientDetails = {{ patient_details|tojson }};
+      const patientSelect = document.getElementById('patient_id');
+      function fillPatientDetails() {
+        const patient = patientDetails[patientSelect.value] || {};
+        document.getElementById('name').value = patient.name || '';
+        document.getElementById('external_id').value = patient.external_id || '';
+        document.getElementById('sex').value = patient.sex || '';
+        document.getElementById('date_of_birth').value = patient.date_of_birth || '';
+      }
+      patientSelect.addEventListener('change', fillPatientDetails);
+      if (patientSelect.value) fillPatientDetails();
+    </script>
+  </div>
+</div>
+{% endblock %}
+
