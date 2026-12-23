@@ -47,3 +47,8 @@
     }
   });
 })();
+
+/* Success messages (signed in, signed out) close themselves */
+setTimeout(function () {
+  document.querySelectorAll('.alert-success[role="status"]').forEach(function (box) { box.remove(); });
+}, 3000);

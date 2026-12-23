@@ -88,6 +88,7 @@ def login():
             current_app.logger.info("audit login_success user_id=%s", user.id)
             record_audit("login_success", user.id)
             login_user(user)
+            flash("Signed in.", "success")
             return redirect(safe_next(next_url))
         if status == "inactive":
             error = "This account is deactivated."
